@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseMKT · AI 营销实战工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">PM</div>
+        <div>
+          <div class="brand-name">PulseMKT</div>
+          <div class="brand-sub">AI 营销实战搭档</div>
+        </div>
+      </div>
+
+      <div class="nav-label">四大实战助手</div>
+      <nav class="nav" id="mainNav">
+        <button class="nav-btn active" data-tab="campaign">
+          <span class="nav-idx">01</span>
+          <span>
+            <strong>活动策划助手</strong>
+            <small>一句话出打法 · 预算 · 止损</small>
+          </span>
+        </button>
+        <button class="nav-btn" data-tab="content">
+          <span class="nav-idx">02</span>
+          <span>
+            <strong>爆款文案助手</strong>
+            <small>小红书 · 抖音 · 跨境英文</small>
+          </span>
+        </button>
+        <button class="nav-btn" data-tab="roi">
+          <span class="nav-idx">03</span>
+          <span>
+            <strong>上线前算账防亏</strong>
+            <small>算清每单净赚 · 案例提利</small>
+          </span>
+        </button>
+        <button class="nav-btn" data-tab="intel">
+          <span class="nav-idx">04</span>
+          <span>
+            <strong>商业案例智库</strong>
+            <small id="navIntelSub">400+ 品牌案例 · RAG 智库</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-card" id="engineCard">
+        <div class="status-row">
+          <span class="dot" id="engineDot"></span>
+          <span id="engineStatus">引擎初始化中…</span>
+        </div>
+        <div class="meta-line" id="datasetStat">正在连接案例智库…</div>
+        <label class="llm-toggle">
+          <input type="checkbox" id="globalUseLlm" checked>
+          <span>开启 DeepSeek 深度思考</span>
+        </label>
+      </div>
+
+      <div class="history-box">
+        <div class="history-head">
+          <span class="nav-label" style="padding:0;">最近生成记录</span>
+          <button class="link-btn" id="clearHistoryBtn" title="清空全部历史记录">清空</button>
+        </div>
+        <ul id="historyList" class="history-list">
+          <li class="muted">暂无运行记录</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow" id="pageEyebrow">助手 01 · 营销活动实战策划</div>
+          <h1 id="pageTitle">说一句话，帮你翻同行案例出落地方案</h1>
+        </div>
+        <div class="topbar-stats">
+          <button class="pill pill-btn" id="jumpIntelPill" title="点击浏览结构化商业品牌案例智库">
+            <span>内置案例智库 (RAG)</span>
+            <strong id="topIntelCount">400+ 篇</strong>
+          </button>
+          <div class="pill accent">
+            <span>AI 引擎</span>
+            <strong id="topModeLabel">检测中…</strong>
+          </div>
+        </div>
+      </header>
+
+      <!-- INDEPENDENT DOCKABLE & MINIMIZABLE AGENT + RAG FLOW PANEL -->
+      <div class="agent-dock" id="agentFlowDock" style="display:none;">
+        <div class="agent-dock-bar" id="agentDockBar">
+          <div class="agent-dock-left">
+            <span class="agent-dock-badge" id="agentDockBadge">🤖 Agent 流程</span>
+            <span class="agent-dock-summary" id="agentDockSummary">准备就绪</span>
+          </div>
+          <div class="agent-dock-actions">
+            <button class="btn ghost sm" id="toggleAgentDockBtn">最小化 ▴</button>
+            <button class="btn ghost sm" id="closeAgentDockBtn" title="隐藏流程栏">×</button>
+          </div>
+        </div>
+        <div class="agent-dock-body" id="agentDockBody"></div>
+      </div>
+
+      <!-- TAB 1: CAMPAIGN AGENT -->
+      <section class="tab-panel active" id="tab-campaign">
+        <div class="pinned-handoff" id="campaignPinnedBar" style="display:none;"></div>
+
+        <div class="composer-card" id="campaignComposer">
+          <div class="composer-input-wrap">
+            <textarea id="c-prompt" class="composer-textarea" rows="4"
+              placeholder="直接用大白话告诉我：你想卖什么产品、大概售价多少、有多少推广预算、最想在哪个平台出单？&#10;&#10;例如：我卖一款 99 元防滑加厚瑜伽垫，主打出汗不打滑、10mm 护膝不硌膝盖。预算 5 万，想卖给在家跟练帕梅拉的上班族女生，在小红书和抖音把销量做起来。"></textarea>
+          </div>
+
+          <div class="composer-toolbar">
+            <div class="composer-tools-left">
+              <div class="popover-wrap">
+                <button class="tool-pill" id="c-example-btn" type="button">💡 填入参考例子 ▾</button>
+                <div class="popover-menu" id="c-example-menu"></div>
+              </div>
+              <button class="tool-pill" id="c-adv-toggle" type="button">⚙️ 微调详细参数 ▾</button>
+              <button class="tool-pill ghost-danger" id="c-clear-btn" type="button" style="display:none;">清空</button>
+              <span class="char-hint" id="c-char-hint"></span>
+            </div>
+            <div class="composer-tools-right">
+              <span class="shortcut-hint">Ctrl + Enter 直接生成</span>
+              <button class="btn cobalt" id="prepareCampaignBtn" type="button">✨ 先识别需求（确认再出案）</button>
+              <button class="btn primary btn-lg" id="runCampaignBtn" type="button">🚀 直接生成</button>
+            </div>
+          </div>
+
+          <div class="adv-panel" id="campaignAdvPanel" style="display:none;">
+            <div class="adv-grid-4">
+              <label>产品 / 品牌名<input id="c-brand" placeholder="留空由 AI 自动识别"></label>
+              <label>行业类目<input id="c-category" placeholder="留空自动识别"></label>
+              <label>买单的人群<input id="c-audience" placeholder="留空自动识别"></label>
+              <label>总预算（万元）<input id="c-budget" type="number" step="0.5" min="0.5" placeholder="留空自动识别"></label>
+              <label class="span-2">核心卖点<input id="c-usp" placeholder="留空自动识别"></label>
+              <label>最想达成的目标<input id="c-goal" placeholder="留空自动识别"></label>
+              <label>说话风格<input id="c-tone" placeholder="留空自动识别"></label>
+            </div>
+            <div class="adv-footer">
+              <span class="adv-note" id="c-adv-note">以上全部选填，默认留空即可；点「先识别需求」会自动帮你填好供核对修改。</span>
+              <button class="btn primary sm" id="confirmCampaignBtn" type="button" style="display:none;">✅ 确认无误，按此生成全案 →</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card result-card full-result" id="campaignOutput">
+          <div class="empty-state">
+            <strong>在上方直接写下你的生意需求，点「生成落地方案」</strong>
+            <p>支持一句大白话开聊（或点左下角 <b>💡 填入参考例子</b> 直接试用）。生成时顶部会自动展示 <b>AI 理解需求 → RAG 翻同行案例 → 结合案例定制方案</b> 的实时流程，结果直接全宽展示。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INTEL AGENT -->
+      <section class="tab-panel" id="tab-intel">
+        <div class="dataset-banner">
+          <div>
+            <strong>PulseMKT 商业案例智库：</strong>
+            <span class="dataset-hint" id="datasetCharsHint">按 7 大行业赛道归档，01 / 02 / 03 每次生成都会自动从这里检索对口品牌案例</span>
+          </div>
+          <button class="btn ghost sm" id="rescanDataBtn" title="重新扫描并同步本地新增案例素材">🔄 刷新同步案例库</button>
+        </div>
+
+        <div class="intel-toolbar card">
+          <div class="search-input-wrap">
+            <input id="i-query" placeholder="搜你想学的行业、品牌或打法（如：白牌、咖啡、防晒、复购、低成本、瑜伽、供应链…）">
+            <button class="input-clear-x" id="i-query-clear" title="清空搜索" style="display:none;">×</button>
+          </div>
+          <select id="i-sector">
+            <option value="ALL">全部 7 大行业赛道</option>
+          </select>
+          <select id="i-sort">
+            <option value="score">按策略参考指数</option>
+            <option value="rich">按拆解完整度</option>
+            <option value="date">按收录时间最新</option>
+          </select>
+          <button class="btn ghost" id="filterIntelBtn">查案例</button>
+          <button class="btn primary" id="runIntelAiBtn">✨ DeepSeek 总结共性打法</button>
+        </div>
+
+        <div class="kpi-grid" id="intelKpis"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>命中案例的常见打法结构</h2>
+              <span class="tag">打法分布</span>
+            </div>
+            <div id="hookBars" class="bar-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>高频关键词（点一下直接筛）</h2>
+              <span class="tag">快捷筛选</span>
+            </div>
+            <div id="tagCloud" class="tag-cloud"></div>
+            <div class="card-head" style="margin-top:20px;">
+              <h2>从这批案例提炼的策划切入点</h2>
+              <div class="card-head-right">
+                <button class="btn cobalt sm" id="quickIntelAiBtn">✨ 用 DeepSeek 实时提炼</button>
+                <span class="tag accent" id="intelIdeaBadge">本地概览（未调 AI）</span>
+              </div>
+            </div>
+            <div id="intelSynthesis" class="synthesis-box"></div>
+            <div id="intelIdeas" class="idea-list"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <div class="card-head">
+            <h2>结构化商业案例库（点开卡片看完整拆解，也能一键拿去策划）</h2>
+            <div class="card-head-right">
+              <label class="inline-check"><input type="checkbox" id="i-only-rich">仅看含完整拆解</label>
+              <span class="tag" id="sampleCountTag">TOP 15</span>
+            </div>
+          </div>
+          <div id="sampleList" class="sample-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CONTENT FACTORY AGENT -->
+      <section class="tab-panel" id="tab-content">
+        <div class="pinned-handoff" id="contentHandoffBar" style="display:none;"></div>
+
+        <div class="composer-card" id="contentComposer">
+          <div class="composer-input-wrap">
+            <textarea id="ct-prompt" class="composer-textarea" rows="4"
+              placeholder="直接告诉我：你要给什么产品写文案、最能打动人的 2–3 个卖点是什么、想发给哪类人群看？&#10;&#10;例如：帮我写一款 99 元防滑加厚瑜伽垫的文案，卖点是出汗不打滑、10mm 护膝不硌膝盖、开垫没异味，给在家跟练帕梅拉的女生看，像朋友真实安利别像硬广。"></textarea>
+          </div>
+
+          <div class="composer-toolbar">
+            <div class="composer-tools-left">
+              <div class="popover-wrap">
+                <button class="tool-pill" id="ct-example-btn" type="button">💡 填入参考例子 ▾</button>
+                <div class="popover-menu" id="ct-example-menu"></div>
+              </div>
+              <button class="tool-pill" id="ct-adv-toggle" type="button">⚙️ 微调详细参数 ▾</button>
+              <button class="tool-pill ghost-danger" id="ct-clear-btn" type="button" style="display:none;">清空</button>
+              <span class="char-hint" id="ct-char-hint"></span>
+            </div>
+            <div class="composer-tools-right">
+              <span class="shortcut-hint">Ctrl + Enter 直接生成</span>
+              <button class="btn cobalt" id="prepareContentBtn" type="button">✨ 先识别卖点（确认再写）</button>
+              <button class="btn primary btn-lg" id="runContentBtn" type="button">🚀 直接生成</button>
+            </div>
+          </div>
+
+          <div class="adv-panel" id="contentAdvPanel" style="display:none;">
+            <div class="adv-grid-4">
+              <label>产品名称<input id="ct-product" placeholder="留空由 AI 自动识别"></label>
+              <label class="span-2">核心卖点（逗号分隔）<input id="ct-features" placeholder="留空自动识别"></label>
+              <label>说话风格<input id="ct-tone" placeholder="留空自动识别"></label>
+              <label class="span-4">真实使用场景<input id="ct-scenario" placeholder="留空自动识别"></label>
+            </div>
+            <div class="adv-footer">
+              <span class="adv-note" id="ct-adv-note">以上全部选填，默认留空即可；点「先识别卖点」会自动帮你填好供核对修改。</span>
+              <button class="btn primary sm" id="confirmContentBtn" type="button" style="display:none;">✅ 确认无误，生成全平台文案 →</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card result-card full-result" id="contentOutput">
+          <div class="empty-state">
+            <strong>在上方写一句产品和卖点，一次拿到小红书 + 抖音 + 跨境英文文案</strong>
+            <p>系统会自动拆解卖点并参考商业案例智库里的同行高共鸣切口，生成真人感爆款标题、正文、置顶评论、20 秒拍摄脚本与地道英文卖点。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ROI / UE AGENT -->
+      <section class="tab-panel" id="tab-roi">
+        <div class="composer-card roi-composer">
+          <div class="roi-top-bar">
+            <div class="roi-title-row">
+              <strong>上线前算清每单净赚多少钱</strong>
+              <div class="popover-wrap">
+                <button class="tool-pill" id="r-preset-btn" type="button">💡 套用行业参考模板 ▾</button>
+                <div class="popover-menu" id="r-preset-menu"></div>
+              </div>
+            </div>
+            <div class="composer-tools-right">
+              <button class="btn ghost sm" id="runRoiFastBtn" type="button">仅算数字</button>
+              <button class="btn primary btn-lg" id="runRoiBtn" type="button">💰 精确算账 + 同行案例调优</button>
+            </div>
+          </div>
+
+          <div class="adv-grid-5" style="margin-top:12px;">
+            <label class="span-2">卖的产品（用于匹配同行提利案例）<input id="r-product" value="防滑护膝瑜伽垫（99元款）"></label>
+            <label>顾客实付卖价 (¥)<input id="r-price" type="number" step="1" value="99"></label>
+            <label>拿货/生产成本 (¥)<input id="r-cogs" type="number" step="1" value="28"></label>
+            <label>快递与包装 (¥)<input id="r-fulfill" type="number" step="1" value="10"></label>
+            <label>平台抽佣 (%)<input id="r-platform" type="number" step="0.5" value="6"></label>
+            <label>预估退货率 (%)<input id="r-refund" type="number" step="0.5" value="5"></label>
+            <label>买1个客户广告费 (¥)<input id="r-cac" type="number" step="1" value="20"></label>
+            <label>前期固定花销 (¥)<input id="r-fixed" type="number" step="100" value="3000" title="拍图、寄样、设计等一次性花销"></label>
+            <label>计划广告预算 (¥)<input id="r-budget" type="number" step="500" value="10000" title="本轮打算投入的推广预算"></label>
+          </div>
+        </div>
+
+        <div class="card result-card full-result" id="roiOutput">
+          <div class="empty-state">
+            <strong>在上方核对或改写你的成本数字，点击「精确算账 + 同行案例调优」</strong>
+            <p>后端公式精确算出每单净赚、买客广告费安全上限、回本单量与保本投产比，同时从商业案例智库检索同行定价/复购案例给你落地提利建议。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- CASE STUDY DETAIL MODAL -->
+  <div class="modal-backdrop" id="caseModal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow" id="modalMeta">内部商业案例拆解</div>
+          <h2 id="modalTitle">加载中…</h2>
+        </div>
+        <button class="modal-close" id="closeCaseModal" title="关闭">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
