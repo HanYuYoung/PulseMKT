@@ -57,18 +57,24 @@ flowchart LR
 
 ![商业案例智库](docs/preview_intel.png)
 
-## 快速启动
+## 快速启动（macOS / Linux / Windows 通用）
+
+> 仅需 **Python 3.10+** 标准库即可运行，**零第三方依赖**，无需 `pip install`。
 
 ```bash
-# 1. 可选：配置大模型 API Key（不配置也可使用内置本地规则引擎运行）
+# 1. 克隆项目并进入目录
+git clone https://github.com/HanYuYoung/PulseMKT.git
+cd PulseMKT
+
+# 2. 可选：配置大模型 API Key（不配置也可使用内置本地规则引擎运行）
 cp .env.example .env
 # 在 .env 中填入你自己的 DEEPSEEK_API_KEY
 
-# 2. 启动独立服务（Python 3.10+ 标准库即可运行，零第三方依赖）
-python server.py --port 8790
+# 3. 启动独立服务并自动在浏览器打开工作台（不想自动打开浏览器可去掉 --open）
+python3 server.py --port 8790 --open
 ```
 
-启动后在浏览器打开 `http://127.0.0.1:8790`（Windows 用户也可直接双击 `启动PulseMKT.bat`）。
+> 服务启动后访问 `http://127.0.0.1:8790`（Windows 若未配置 `python3` 命令，将上述 `python3` 改为 `python` 即可；如需局域网访问可增加 `--host 0.0.0.0`）。
 
 ## 项目结构
 
@@ -86,12 +92,11 @@ PulseMKT/
 ├── docs/                   # 界面预览截图
 ├── tests/
 │   └── test_pulsemkt.py    # 核心引擎与 API 单元测试
-├── .env.example            # 环境变量模板
-└── 启动PulseMKT.bat        # Windows 一键启动脚本
+└── .env.example            # 环境变量模板
 ```
 
 ## 运行测试
 
 ```bash
-pytest tests -v
+python3 -m pytest tests -v
 ```

@@ -1,7 +1,7 @@
 """PulseMKT v3 — 独立 4 合 1 AI 整合营销与活动策划智能体工作台 (零第三方依赖 HTTP API + SQLite)
 
-运行方式：
-    python server.py --port 8790
+运行方式（macOS / Linux / Windows 通用）：
+    python3 server.py --port 8790 --open
 """
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ import json
 import mimetypes
 import re
 import sqlite3
+import threading
 import time
+import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -344,21 +346,30 @@ def make_handler(db_path: Path = DB_PATH):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="PulseMKT v3 · 4 合 1 AI 整合营销智能体工作台")
-    ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8790)
+    ap.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1，局域网共享可设 0.0.0.0）")
+    ap.add_argument("--port", type=int, default=8790, help="监听端口（默认 8790）")
+    ap.add_argument("--open", action="store_true", help="启动后自动在默认浏览器打开工作台")
     args = ap.parse_args()
 
     init_db(DB_PATH)
     snap_n = export_compact_snapshot()
     llm_info = get_llm_status()
+    open_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
+    url = f"http://{open_host}:{args.port}"
     print(f"[PulseMKT] Real sample library: {snap_n} records @ {SNAPSHOT_PATH}")
     print(f"[PulseMKT] LLM engine: {llm_info['provider']} ({llm_info['model']})")
     print(f"[PulseMKT] Starting standalone 4-Agent marketing studio at http://{args.host}:{args.port}")
     server = ReusableThreadingHTTPServer((args.host, args.port), make_handler(DB_PATH))
+    if args.open:
+        timer = threading.Timer(0.4, lambda: webbrowser.open(url))
+        timer.daemon = True
+        timer.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\n[PulseMKT] Server stopped.")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

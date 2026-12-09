@@ -7,7 +7,6 @@
 data/
 scripts/
 *.bat
-!启动PulseMKT.bat
 *.mp4
 *.mp3
 *.wav
