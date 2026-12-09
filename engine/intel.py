@@ -16,7 +16,16 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from engine.ingest import DATA_DIR, SNAPSHOT_PATH, ingest_data_dir
+from engine.ingest import (
+    DATA_DIR,
+    MAX_CORE_TAGS,
+    MAX_SEARCH_TERMS,
+    SNAPSHOT_PATH,
+    TAG_BLOCKLIST,
+    ingest_data_dir,
+    is_junk_tag,
+    normalize_tag_text,
+)
 from engine.llm_bridge import call_json_llm, get_llm_status
 
 HOOK_PATTERNS = [
@@ -27,27 +36,40 @@ HOOK_PATTERNS = [
     ("数字/清单型", ["3个", "5个", "10个", "三步", "四大", "第一", "100", "90%", "亿", "千万", "百万", "30%", "40%", "600家", "8621"]),
 ]
 
-STOP_TAGS = {"", "热门", "上热门", "推荐", "日常"}
+STOP_TAGS = set(TAG_BLOCKLIST)
+
+QUERY_STOP_TERMS = {
+    "我们", "你们", "他们", "这个", "那个", "什么", "怎么", "如何", "可以", "一个", "一款",
+    "希望", "想要", "主要", "通过", "进行", "或者", "以及", "还是", "就是", "但是", "因为",
+    "所以", "如果", "品牌", "营销", "策划", "方案", "活动", "产品", "推广", "打法", "案例",
+    "思路", "策略", "公司", "市场", "预算", "人群", "卖点", "文案", "需要", "帮我", "一下",
+}
 
 DOMAIN_EXPANSIONS: Dict[str, List[str]] = {
     "瑜伽": ["运动", "健身", "lululemon", "生活方式", "女性", "护城河", "差异化", "复购", "健身房"],
     "运动": ["耐克", "lululemon", "始祖鸟", "户外", "健身房", "凯乐石", "迪桑特", "社群", "差异化"],
+    "户外": ["始祖鸟", "凯乐石", "冲锋衣", "高端户外", "攀登", "直营", "专业装备", "迪桑特"],
+    "冲锋衣": ["始祖鸟", "凯乐石", "高端户外", "户外品牌", "防风防水", "专业装备"],
     "健身": ["运动", "健身房", "lululemon", "生活方式", "社群", "复购", "白牌"],
-    "咖啡": ["瑞幸", "库迪", "星巴克", "GAGA", "三立方", "精工咖啡", "GridCoffee", "饮品", "复购", "定价"],
+    "咖啡": ["瑞幸", "库迪", "星巴克", "GAGA", "三立方", "精工咖啡", "GridCoffee", "皮爷咖啡", "精品咖啡", "复购", "定价"],
     "饮品": ["农夫山泉", "瑞幸", "霸王茶姬", "蜜雪", "喜茶", "三号椰", "茶饮", "渠道", "爆品"],
-    "奶茶": ["喜茶", "霸王茶姬", "蜜雪", "茶饮", "三号椰", "联名", "供应链"],
+    "茶饮": ["茶颜悦色", "蜜雪冰城", "茉莉奶白", "喜茶", "霸王茶姬", "新茶饮", "联名", "出海"],
+    "奶茶": ["喜茶", "霸王茶姬", "蜜雪", "茶颜悦色", "茉莉奶白", "茶饮", "联名", "供应链"],
     "快消": ["农夫山泉", "蜜雪", "瑞幸", "渠道", "复购", "爆品", "流量", "便利店", "货架"],
-    "美妆": ["珀莱雅", "韩束", "美妆", "护肤", "投流", "内容种草", "共情", "半亩花田"],
-    "护肤": ["珀莱雅", "韩束", "修丽可", "美妆", "成分", "信任", "半亩花田"],
+    "美妆": ["珀莱雅", "韩束", "卡姿兰", "美妆", "护肤", "投流", "内容种草", "共情", "半亩花田"],
+    "护肤": ["珀莱雅", "谷雨", "可复美", "修丽可", "功效护肤", "成分党", "敏感肌", "半亩花田"],
+    "防晒": ["蜜丝婷", "防晒霜", "防晒品类", "敏感肌", "功效护肤", "小红书种草"],
+    "口红": ["卡姿兰", "平价彩妆", "大众彩妆", "国货彩妆", "Z世代", "唇釉"],
     "服装": ["服饰", "优衣库", "lululemon", "始祖鸟", "美力城", "护城河", "定位", "复购"],
     "箱包": ["山下有松", "古良吉吉", "裘真", "轻奢", "包袋", "国货"],
-    "餐饮": ["海底捞", "老乡鸡", "西贝", "呷哺", "猪脚饭", "服务", "符号", "加盟"],
+    "餐饮": ["海底捞", "呷哺呷哺", "老乡鸡", "西贝", "猪脚饭", "服务", "符号", "加盟"],
+    "火锅": ["海底捞", "呷哺呷哺", "餐饮连锁", "翻台率", "服务差异化", "会员复购"],
     "酒店": ["亚朵", "青旅", "民宿", "体验", "人性", "场景"],
     "科技": ["苹果", "小米", "差异化", "爆品", "心智", "定位", "品类", "定价"],
-    "出海": ["苹果", "品牌", "全球", "溢价", "差异化", "内容", "定位"],
-    "白牌": ["白牌", "品牌升级", "低成本", "没预算", "差异化", "定价", "货架"],
+    "出海": ["苹果", "蜜雪冰城", "全球扩张", "本土化", "溢价", "差异化", "内容", "定位"],
+    "白牌": ["白牌", "白牌转型", "白牌升级", "低成本", "没预算", "差异化", "定价", "货架"],
     "冷启动": ["白牌", "低成本", "没预算", "种子用户", "认知战", "内容种草", "单点突破"],
-    "私域": ["私域", "复购", "信任", "留存", "社群"],
+    "私域": ["私域运营", "会员复购", "信任背书", "留存", "社群运营"],
 }
 
 
@@ -63,7 +85,31 @@ def _classify_hooks(text: str) -> List[str]:
 def _normalize_record(r: Dict[str, Any], idx: int) -> Dict[str, Any]:
     title = str(r.get("title") or "").strip() or f"商业案例 #{idx + 1}"
     sector = str(r.get("sector") or "品牌定位与增长方法论").strip()
-    tags = [str(t).strip().lstrip("#") for t in (r.get("tags") or []) if str(t).strip()]
+
+    tags: List[str] = []
+    seen_t = set()
+    for raw_t in r.get("tags") or []:
+        t = normalize_tag_text(raw_t)
+        tl = t.lower()
+        if not t or tl in seen_t or is_junk_tag(t, is_prefix=(len(tags) == 0)):
+            continue
+        tags.append(t)
+        seen_t.add(tl)
+        if len(tags) >= MAX_CORE_TAGS:
+            break
+
+    search_terms: List[str] = []
+    seen_st = set(seen_t)
+    for raw_st in r.get("search_terms") or []:
+        st = normalize_tag_text(raw_st)
+        stl = st.lower()
+        if not st or stl in seen_st or is_junk_tag(st):
+            continue
+        search_terms.append(st)
+        seen_st.add(stl)
+        if len(search_terms) >= MAX_SEARCH_TERMS:
+            break
+
     abstract = str(r.get("abstract") or "").strip()
     chapters = r.get("chapters") if isinstance(r.get("chapters"), list) else []
     transcript = str(r.get("transcript") or "").strip()
@@ -73,14 +119,15 @@ def _normalize_record(r: Dict[str, Any], idx: int) -> Dict[str, Any]:
     ref_score = int(r.get("ref_score") or 60)
     quality_tier = str(r.get("quality_tier") or ("S 级标杆案例" if ref_score >= 78 else ("A 级精选案例" if ref_score >= 62 else "B 级实战参考")))
 
-    hooks = _classify_hooks(title + " " + " ".join(tags) + " " + abstract)
+    hooks = _classify_hooks(title + " " + " ".join(tags) + " " + " ".join(search_terms) + " " + abstract)
 
     return {
         "id": str(r.get("id") or f"CASE-{idx + 1:03d}"),
         "date": str(r.get("date") or ""),
         "sector": sector,
         "title": title,
-        "tags": tags[:22],
+        "tags": tags,
+        "search_terms": search_terms,
         "hooks": hooks,
         "ref_score": ref_score,
         "quality_tier": quality_tier,
@@ -137,22 +184,26 @@ def _extract_query_terms(context_text: str) -> Tuple[List[str], List[str]]:
     cleaned = re.sub(r"[^\w\u4e00-\u9fff]+", " ", text)
     raw_tokens = [t.strip() for t in cleaned.split() if len(t.strip()) >= 2]
 
-    stop_2 = {"我们", "你们", "他们", "这个", "那个", "什么", "怎么", "如何", "可以", "一个", "一款", "希望", "想要", "主要", "通过", "进行", "或者", "以及", "还是", "就是", "但是", "因为", "所以", "如果"}
     direct_terms: List[str] = []
     for tok in raw_tokens:
-        if tok not in direct_terms:
+        if tok not in QUERY_STOP_TERMS and tok not in direct_terms:
             direct_terms.append(tok)
 
     # Extract pure Chinese spans (splitting away digits/English like "199元敏感肌防晒霜" -> "元敏感肌防晒霜")
     for span in re.findall(r"[\u4e00-\u9fff]{2,}", text):
-        if span not in direct_terms and len(span) <= 6:
+        if span not in QUERY_STOP_TERMS and span not in direct_terms and len(span) <= 6:
             direct_terms.append(span)
         if len(span) >= 3:
-            for n in (3, 2):
+            for n in (4, 3, 2):
+                if len(span) < n:
+                    continue
                 for i in range(0, min(len(span) - n + 1, 14)):
                     sub = span[i : i + n]
-                    if sub not in stop_2 and sub not in direct_terms:
+                    if sub not in QUERY_STOP_TERMS and sub not in direct_terms:
                         direct_terms.append(sub)
+
+    # Longer specific phrases take precedence so shorter overlapping 2-char sub-ngrams don't double-count
+    direct_terms.sort(key=len, reverse=True)
 
     expanded_terms: List[str] = []
     for trigger, syns in DOMAIN_EXPANSIONS.items():
@@ -205,21 +256,36 @@ def retrieve_relevant_samples(
 
     for idx, raw in enumerate(raw_records):
         rec = _normalize_record(raw, idx)
-        title_hay = (rec["title"] + " " + rec["sector"] + " " + " ".join(rec["tags"])).lower()
+        title_hay = (rec["title"] + " " + " ".join(rec["tags"])).lower()
+        search_hay = " ".join(rec.get("search_terms") or []).lower()
         body_hay = (rec["abstract"] + " " + rec["full_content"]).lower()
+        sector_hay = rec["sector"].lower()
 
         score = 0.0
         reasons: List[str] = []
+        matched_direct: List[str] = []
 
         for term in direct_terms:
+            if len(term) <= 3 and any(term in mt and len(mt) > len(term) for mt in matched_direct):
+                continue
             if term in title_hay:
-                score += 5.0 if len(term) >= 3 else 2.8
+                score += 5.2 if len(term) >= 3 else 2.8
+                matched_direct.append(term)
+                if len(reasons) < 4:
+                    reasons.append(term)
+            elif term in search_hay:
+                score += 3.8 if len(term) >= 3 else 2.1
+                matched_direct.append(term)
                 if len(reasons) < 4:
                     reasons.append(term)
             elif term in body_hay:
-                score += 3.0 if len(term) >= 3 else 1.6
+                score += 2.8 if len(term) >= 3 else 1.5
+                matched_direct.append(term)
                 if len(reasons) < 4:
                     reasons.append(f"要点:{term}")
+            elif term in sector_hay:
+                score += 1.2
+                matched_direct.append(term)
 
         for term in expanded_terms:
             tl = term.lower()
@@ -227,14 +293,18 @@ def retrieve_relevant_samples(
                 score += 2.2
                 if len(reasons) < 4:
                     reasons.append(f"行业关联:{term}")
+            elif tl in search_hay:
+                score += 1.6
+                if len(reasons) < 4:
+                    reasons.append(f"行业关联:{term}")
             elif tl in body_hay:
-                score += 1.2
+                score += 1.0
                 if len(reasons) < 4:
                     reasons.append(f"行业关联:{term}")
 
         if rec["has_rich_content"]:
-            score += 2.6 + min(1.5, rec["content_chars"] / 900.0)
-        score += (rec["ref_score"] / 100.0) * 2.5
+            score += 2.4 + min(1.4, rec["content_chars"] / 900.0)
+        score += (rec["ref_score"] / 100.0) * 2.0
 
         scored.append((
             score,
@@ -251,7 +321,7 @@ def retrieve_relevant_samples(
                 "has_transcript": rec["has_transcript"],
                 "ref_score": rec["ref_score"],
                 "quality_tier": rec["quality_tier"],
-                "tags": rec["tags"][:10],
+                "tags": rec["tags"][:MAX_CORE_TAGS],
                 "hooks": rec["hooks"],
                 "match_reason": "、".join(reasons) if reasons else "高参考度品牌增长标杆",
             },
@@ -405,6 +475,8 @@ def analyze_intelligence(
                 + " "
                 + " ".join(rec["tags"])
                 + " "
+                + " ".join(rec.get("search_terms") or [])
+                + " "
                 + " ".join(rec["hooks"])
                 + " "
                 + rec["abstract"]
@@ -417,7 +489,7 @@ def analyze_intelligence(
         for h in rec["hooks"]:
             hook_counter[h] += 1
         for t in rec["tags"]:
-            if t.lower() not in STOP_TAGS and len(t) <= 14:
+            if t not in STOP_TAGS and t.lower() not in STOP_TAGS and len(t) <= 14:
                 tag_counter[t] += 1
 
         filtered.append(rec)
@@ -469,7 +541,7 @@ def analyze_intelligence(
             "sector": s["sector"],
             "title": s["title"],
             "abstract": s["abstract"] or (s["full_content"][:160] if s["full_content"] else ""),
-            "tags": s["tags"][:8],
+            "tags": s["tags"][:MAX_CORE_TAGS],
             "hooks": s["hooks"],
             "ref_score": s["ref_score"],
             "quality_tier": s["quality_tier"],

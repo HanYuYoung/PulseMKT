@@ -211,7 +211,7 @@ def _retrieve_campaign_refs(brief: Dict[str, Any], pinned_ref: Optional[Dict[str
                 "has_transcript": pinned_case["has_transcript"],
                 "ref_score": pinned_case["ref_score"],
                 "quality_tier": pinned_case["quality_tier"],
-                "tags": pinned_case["tags"][:6],
+                "tags": pinned_case["tags"][:5],
                 "hooks": pinned_case["hooks"],
                 "match_reason": "你指定重点借鉴的案例",
             }

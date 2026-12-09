@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from engine.campaign import _normalize_budget_rows, generate_campaign_plan, prepare_campaign_brief
 from engine.content import generate_content_pack, prepare_content_brief
-from engine.ingest import ingest_data_dir
+from engine.ingest import ingest_data_dir, prune_snapshot_tags, refine_case_tags
 from engine.intel import analyze_intelligence, retrieve_relevant_samples
 from engine.roi import evaluate_roi
 from server import dispatch_api, init_db
@@ -60,6 +60,61 @@ def test_intel_and_rag_work_with_or_without_local_kb(tmp_path: Path):
     hits = retrieve_relevant_samples("99元防滑护膝瑜伽垫 居家健身", limit=3, snapshot_path=snap)
     assert len(hits) == 1
     assert hits[0]["id"] == "CASE-001"
+
+
+def test_tag_refinement_and_pruning_caps_to_five_and_keeps_recall(tmp_path: Path):
+    core, search_terms = refine_case_tags(
+        "皮爷咖啡 · 精品高端 / 直营商圈 / 手工烘焙 / 会员数字化",
+        [
+            "皮爷咖啡", "星巴克", "精品咖啡", "高端咖啡", "手工烘焙", "直营模式",
+            "核心商圈", "数字化会员", "客单价40元", "一线城市白领", "价格战",
+            "小红书种草", "品牌拆解", "品牌故事", "品牌营销", "营销策划", "咖啡品牌",
+        ],
+    )
+    assert len(core) == 5
+    assert "皮爷咖啡" in core
+    assert "星巴克" not in core
+    assert "品牌营销" not in core
+    assert "营销策划" not in core
+    assert any(k in search_terms for k in ("精品咖啡", "高端咖啡", "小红书种草"))
+
+    snap = tmp_path / "brand_intel_snapshot.json"
+    snap.write_text(
+        json.dumps(
+            {
+                "schema_version": 3,
+                "count": 1,
+                "records": [
+                    {
+                        "id": "CASE-001",
+                        "sector": "咖啡与茶饮",
+                        "title": "皮爷咖啡 · 精品高端 / 直营商圈 / 手工烘焙 / 会员数字化",
+                        "tags": [
+                            "皮爷咖啡", "星巴克", "精品咖啡", "高端咖啡", "手工烘焙",
+                            "直营模式", "数字化会员", "小红书种草", "品牌营销", "品牌策划",
+                            "营销策划", "品牌解读", "品牌拆解", "咖啡品牌",
+                        ],
+                        "abstract": "坚持手工烘焙与直营体验的精品咖啡品牌。",
+                        "chapters": [],
+                        "full_content": "坚持手工烘焙与直营体验。",
+                        "content_chars": 60,
+                        "has_rich_content": True,
+                        "ref_score": 80,
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    summary = prune_snapshot_tags(snap)
+    assert summary["after_max_tags"] <= 5
+    assert summary["after_avg_tags"] <= 5.0
+    # Verify RAG still recalls via hidden search_terms and returns <=5 tags
+    hits = retrieve_relevant_samples("一线城市小红书种草高端咖啡", limit=3, snapshot_path=snap)
+    assert len(hits) == 1
+    assert hits[0]["id"] == "CASE-001"
+    assert len(hits[0]["tags"]) <= 5
 
 
 def test_ingest_safety_guard_preserves_existing_snapshot(tmp_path: Path):
