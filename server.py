@@ -201,7 +201,7 @@ def dispatch_api(
 
     if method == "GET" and path == "/api/intel":
         q = (query.get("q") or [""])[0]
-        sector = (query.get("sector") or query.get("author") or ["ALL"])[0]
+        sector = (query.get("sector") or ["ALL"])[0]
         sort = (query.get("sort") or ["score"])[0]
         only_rich = _truthy((query.get("only_rich") or ["0"])[0])
         use_llm = _truthy((query.get("use_llm") or ["0"])[0])

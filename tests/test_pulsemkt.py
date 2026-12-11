@@ -125,7 +125,7 @@ def test_ingest_safety_guard_preserves_existing_snapshot(tmp_path: Path):
         json.dumps({"schema_version": 3, "count": 2, "rich_count": 2, "records": [{"id": "CASE-001"}, {"id": "CASE-002"}]}),
         encoding="utf-8",
     )
-    summary = ingest_data_dir(data_dir=empty_dir, out_path=snap, media_index_path=tmp_path / ".media_index.json")
+    summary = ingest_data_dir(data_dir=empty_dir, out_path=snap)
     assert summary["total_cases"] == 2
     assert len(json.loads(snap.read_text(encoding="utf-8"))["records"]) == 2
 

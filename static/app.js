@@ -678,7 +678,7 @@ async function runCampaign(fromConfirm = false) {
 /* ==================== AGENT 04: INTEL (BRAND CASE KB) ==================== */
 function renderIntel(d) {
   if ($("datasetCharsHint")) {
-    const trHint = d.transcribed_dataset ? `，含 ${d.transcribed_dataset} 篇深度重构全文` : "";
+    const trHint = d.transcribed_dataset ? `，含 ${d.transcribed_dataset} 篇完整分析全文` : "";
     $("datasetCharsHint").textContent = d.total_dataset
       ? `已归档 ${d.rich_dataset}/${d.total_dataset} 篇结构化品牌拆解案例${trHint}`
       : "按 7 大行业赛道归档，01 / 02 / 03 每次生成都会自动从这里检索对口品牌案例";
@@ -767,7 +767,7 @@ function renderIntel(d) {
         ${s.abstract ? `<p class="sample-abs">${esc(s.abstract)}</p>` : `<p class="sample-abs">暂无详细拆解正文。</p>`}
         <div class="sample-stats-row">
           <span>${esc(s.quality_tier)} · 指数 ${s.ref_score}</span>
-          <span>${s.has_transcript ? "已含深度重构 ✓" : esc(s.date)}</span>
+          <span>${s.has_transcript ? "已含完整拆解 ✓" : esc(s.date)}</span>
         </div>
         <div class="sample-hooks">${(s.hooks || []).slice(0, 3).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
       </div>
@@ -808,7 +808,7 @@ async function openCaseModal(caseId) {
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   $("modalTitle").textContent = "正在加载案例拆解…";
-  $("modalBody").innerHTML = loadingHtml("读取内部案例智库详情…", "加载核心摘要、策略模块与重构全文…");
+  $("modalBody").innerHTML = loadingHtml("读取内部案例智库详情…", "加载核心摘要、策略模块与分析全文…");
 
   try {
     const c = await apiGet(`/api/cases/${encodeURIComponent(caseId)}`);

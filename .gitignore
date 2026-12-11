@@ -3,14 +3,10 @@
 .env.*
 !.env.example
 
-# Local runtime data, databases, media & caches
+# Local runtime data, databases & caches
 data/
 scripts/
 *.bat
-*.mp4
-*.mp3
-*.wav
-*.m4a
 *.db
 *.sqlite
 *.sqlite3
